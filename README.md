@@ -26,7 +26,7 @@ A free, open-source companion app for the **Apple Magic Mouse 2** on **Windows 1
 
 ## Install
 
-1. Download `Project M_x.y.z_x64-setup.exe` from [Releases](../../releases) and run it.
+1. Download `ProjectM-x.y.z-x64-setup.exe` from [Releases](../../releases/latest) and run it.
    Windows SmartScreen may warn about an unknown publisher because the app isn't code-signed yet. Choose **More info → Run anyway**.
 2. Open Project M. On **General**, if the scroll driver is *Not installed*, select **Open setup guide**, download the driver package and extract it.
 3. Select **Install driver** and choose `AppleWirelessMouse.inf`. Windows asks for administrator permission.
