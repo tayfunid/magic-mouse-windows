@@ -1,6 +1,6 @@
 [package]
 name = "project-m"
-version = "0.1.0"
+version = "0.1.1"
 description = "Magic Mouse 2 companion app for Windows: scroll speed, natural and smooth scrolling"
 authors = ["tayfunid"]
 license = "MIT"

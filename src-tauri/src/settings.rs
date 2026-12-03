@@ -18,6 +18,10 @@ pub struct Settings {
     pub low_battery_threshold: u8,
     /// "auto" (Windows dili), "tr" ya da "en".
     pub language: String,
+    /// Orta tık öykünmesi: "off", "hold" (basılı tut) ya da "alt" (Alt + tık).
+    pub middle_click: String,
+    /// "hold" kipinde orta tık için basılı tutma süresi (200 – 1500 ms).
+    pub middle_hold_ms: u32,
 }
 
 impl Default for Settings {
@@ -32,6 +36,8 @@ impl Default for Settings {
             notifications: true,
             low_battery_threshold: 15,
             language: "auto".into(),
+            middle_click: "off".into(),
+            middle_hold_ms: 400,
         }
     }
 }
@@ -47,6 +53,10 @@ impl Settings {
         if !matches!(self.language.as_str(), "auto" | "tr" | "en") {
             self.language = "auto".into();
         }
+        if !matches!(self.middle_click.as_str(), "off" | "hold" | "alt") {
+            self.middle_click = "off".into();
+        }
+        self.middle_hold_ms = self.middle_hold_ms.clamp(200, 1500);
         self
     }
 
@@ -102,8 +112,10 @@ mod tests {
         assert_eq!(s.low_battery_threshold, 5);
         let s = Settings { speed: f32::NAN, ..Default::default() }.clamped();
         assert_eq!(s.speed, 1.0);
-        let s = Settings { language: "de".into(), ..Default::default() }.clamped();
+        let s = Settings { language: "de".into(), middle_click: "x".into(), middle_hold_ms: 5, ..Default::default() }.clamped();
         assert_eq!(s.language, "auto");
+        assert_eq!(s.middle_click, "off");
+        assert_eq!(s.middle_hold_ms, 200);
     }
 
     #[test]

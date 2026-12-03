@@ -1,5 +1,6 @@
 //! Düşük seviye fare hook'u: tekerlek olaylarını yakalar, ayarlara göre
-//! dönüştürüp `SendInput` ile yeniden gönderir.
+//! dönüştürüp `SendInput` ile yeniden gönderir. Orta tık öykünmesi için
+//! sol tuş olaylarını da `click` durum makinesine verir.
 //!
 //! - Hook callback'i asla bloklamaz; olayı bir kanala atıp hemen döner.
 //! - Kendi gönderdiğimiz olaylar `dwExtraInfo = SIGNATURE` ile tanınır, döngü olmaz.
@@ -52,9 +53,11 @@ pub fn start() {
 #[cfg(windows)]
 mod imp {
     use super::*;
+    use crate::click::{Action, Emulator, Event, Mode};
     use crate::scroll_math::{Scaler, Smoother, is_magic_mouse_id};
     use std::collections::HashMap;
     use std::ffi::c_void;
+    use std::sync::atomic::AtomicIsize;
     use std::sync::Mutex;
     use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
     use std::time::{Duration, Instant};
@@ -68,10 +71,119 @@ mod imp {
     pub static TX: OnceLock<Sender<(bool, i32)>> = OnceLock::new();
     static DEVICE_CACHE: LazyLock<Mutex<HashMap<isize, bool>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
+    // Orta tık öykünmesi. Hook ve mesaj penceresi aynı thread'de çalışır.
+    static EMU: LazyLock<Mutex<Emulator>> = LazyLock::new(|| Mutex::new(Emulator::default()));
+    static MSG_HWND: AtomicIsize = AtomicIsize::new(0);
+    const TIMER_HOLD: usize = 1;
+    const WM_PM_ACTION: u32 = WM_APP + 1;
+    const ACTIONS: [Action; 7] = [
+        Action::StartTimer,
+        Action::CancelTimer,
+        Action::LeftDown,
+        Action::LeftClick,
+        Action::MiddleDown,
+        Action::MiddleUp,
+        Action::MaskAlt,
+    ];
+
+    fn msg_hwnd() -> HWND {
+        HWND(MSG_HWND.load(Ordering::Relaxed) as *mut c_void)
+    }
+
+    fn click_config() -> (Mode, u32) {
+        CONFIG.read().map(|c| (Mode::parse(&c.middle_click), c.middle_hold_ms)).unwrap_or((Mode::Off, 400))
+    }
+
+    /// Sol tuş ve hareket olaylarını orta tık durum makinesine verir. `true`: olayı yut.
+    fn click_hook(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
+        let Ok(mut emu) = EMU.lock() else { return false };
+        let (mode, hold_ms) = click_config();
+        let ev = match msg {
+            WM_LBUTTONDOWN => {
+                // Yeni bir basış yalnızca Magic Mouse'tan geliyorsa ele alınır.
+                if !emu.is_busy() && (mode == Mode::Off || !LAST_IS_MAGIC.load(Ordering::Relaxed)) {
+                    return false;
+                }
+                let alt = unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } as u16 & 0x8000 != 0;
+                Event::LeftDown { x: info.pt.x, y: info.pt.y, alt }
+            }
+            _ if !emu.is_busy() => return false,
+            WM_LBUTTONUP => Event::LeftUp,
+            _ => Event::Move { x: info.pt.x, y: info.pt.y },
+        };
+        let out = emu.handle(mode, ev);
+        drop(emu);
+        run_actions(&out.actions, hold_ms, true);
+        out.swallow
+    }
+
+    /// Zamanlayıcı hemen kurulur; giriş üretimi hook'un içinde değil, mesaj penceresinde yapılır.
+    fn run_actions(actions: &[Action], hold_ms: u32, from_hook: bool) {
+        let hwnd = msg_hwnd();
+        for &a in actions {
+            unsafe {
+                match a {
+                    Action::StartTimer => {
+                        SetTimer(Some(hwnd), TIMER_HOLD, hold_ms, None);
+                    }
+                    Action::CancelTimer => {
+                        let _ = KillTimer(Some(hwnd), TIMER_HOLD);
+                    }
+                    _ if from_hook => {
+                        let code = ACTIONS.iter().position(|x| *x == a).unwrap_or(0);
+                        let _ = PostMessageW(Some(hwnd), WM_PM_ACTION, WPARAM(code), LPARAM(0));
+                    }
+                    _ => send_action(a),
+                }
+            }
+        }
+    }
+
+    fn mouse_input(flags: MOUSE_EVENT_FLAGS) -> INPUT {
+        INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 {
+                mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: SIGNATURE },
+            },
+        }
+    }
+
+    fn key_input(vk: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: SIGNATURE },
+            },
+        }
+    }
+
+    fn send_action(a: Action) {
+        // 0xE8: atanmamış sanal tuş; Alt'ın tek başına basılmış sayılıp menüyü açmasını engeller.
+        const VK_MASK: u16 = 0xE8;
+        let inputs: Vec<INPUT> = match a {
+            Action::LeftDown => vec![mouse_input(MOUSEEVENTF_LEFTDOWN)],
+            Action::LeftClick => vec![mouse_input(MOUSEEVENTF_LEFTDOWN), mouse_input(MOUSEEVENTF_LEFTUP)],
+            Action::MiddleDown => vec![mouse_input(MOUSEEVENTF_MIDDLEDOWN)],
+            Action::MiddleUp => vec![mouse_input(MOUSEEVENTF_MIDDLEUP)],
+            Action::MaskAlt => vec![key_input(VK_MASK, KEYBD_EVENT_FLAGS(0)), key_input(VK_MASK, KEYEVENTF_KEYUP)],
+            Action::StartTimer | Action::CancelTimer => return,
+        };
+        unsafe {
+            SendInput(&inputs, size_of::<INPUT>() as i32);
+        }
+    }
+
     unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 {
             let msg = wparam.0 as u32;
-            if msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL {
+            if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE) {
+                let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+                // Bizim ve başka programların ürettiği olaylar dokunulmadan geçer.
+                let injected = info.dwExtraInfo == SIGNATURE || info.flags & LLMHF_INJECTED != 0;
+                if !injected && click_hook(msg, info) {
+                    return LRESULT(1);
+                }
+            } else if msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL {
                 let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
                 if info.dwExtraInfo != SIGNATURE {
                     let intercept = CONFIG.read().map(|c| should_intercept(&c)).unwrap_or(false);
@@ -134,6 +246,19 @@ mod imp {
             if let Ok(mut m) = DEVICE_CACHE.lock() {
                 m.clear();
             }
+        } else if msg == WM_TIMER && wparam.0 == TIMER_HOLD {
+            let _ = unsafe { KillTimer(Some(hwnd), TIMER_HOLD) };
+            let (mode, hold_ms) = click_config();
+            let out = EMU.lock().map(|mut e| e.handle(mode, Event::Timer));
+            if let Ok(out) = out {
+                run_actions(&out.actions, hold_ms, false);
+            }
+            return LRESULT(0);
+        } else if msg == WM_PM_ACTION {
+            if let Some(&a) = ACTIONS.get(wparam.0) {
+                send_action(a);
+            }
+            return LRESULT(0);
         }
         unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
     }
@@ -161,6 +286,7 @@ mod imp {
                 None,
             );
             if let Ok(hwnd) = hwnd {
+                MSG_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
                 let rid = RAWINPUTDEVICE {
                     usUsagePage: 0x01, // Generic Desktop
                     usUsage: 0x02,     // Mouse

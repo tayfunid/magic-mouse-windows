@@ -1,3 +1,4 @@
+mod click;
 mod device;
 mod driver;
 mod i18n;

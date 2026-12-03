@@ -1,12 +1,18 @@
-import type { Settings } from "../api";
-import { Group, Slider, Switch } from "../components/controls";
+import { useState } from "react";
+import type { MiddleClick, Settings } from "../api";
+import { Group, Row, Slider, Switch } from "../components/controls";
 import { useT } from "../i18n";
 
 export function ScrollTab({ s, update }: { s: Settings; update: (p: Partial<Settings>) => void }) {
-  const t = useT().scroll;
+  const m = useT();
+  const t = m.scroll;
+  const mc = m.middle;
+  const [middleHits, setMiddleHits] = useState(0);
+  const hint = s.middleClick === "hold" ? mc.hintHold : s.middleClick === "alt" ? mc.hintAlt : mc.hintOff;
+
   return (
     <>
-      <Group>
+      <Group title={t.title}>
         <div className="row row-stack">
           <Slider
             label={t.speed}
@@ -45,6 +51,49 @@ export function ScrollTab({ s, update }: { s: Settings; update: (p: Partial<Sett
             <p key={i} className={i % 5 === 4 ? "wide" : undefined}>{t.lines[i % t.lines.length]}</p>
           ))}
         </div>
+      </Group>
+
+      <Group title={mc.title}>
+        <Row title={<label htmlFor="middle">{mc.method}</label>} hint={hint}>
+          <select
+            id="middle"
+            className="select"
+            value={s.middleClick}
+            onChange={(e) => update({ middleClick: e.currentTarget.value as MiddleClick })}
+          >
+            <option value="off">{mc.off}</option>
+            <option value="hold">{mc.hold}</option>
+            <option value="alt">{mc.alt}</option>
+          </select>
+        </Row>
+        {s.middleClick === "hold" && (
+          <div className="row row-stack row-nested">
+            <Slider
+              label={mc.holdMs}
+              value={s.middleHoldMs}
+              display={`${s.middleHoldMs} ms`}
+              min={200}
+              max={1500}
+              step={50}
+              ends={[mc.short, mc.long]}
+              onChange={(v) => update({ middleHoldMs: v })}
+            />
+          </div>
+        )}
+        {s.middleClick !== "off" && (
+          <div
+            className={middleHits ? "pad hit" : "pad"}
+            key={middleHits}
+            onMouseDown={(e) => {
+              if (e.button === 1) {
+                e.preventDefault(); // otomatik kaydırma imlecini açma
+                setMiddleHits((n) => n + 1);
+              }
+            }}
+          >
+            {middleHits ? mc.padCount(middleHits) : mc.pad}
+          </div>
+        )}
       </Group>
     </>
   );

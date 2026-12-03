@@ -21,7 +21,11 @@ export interface Settings {
   notifications: boolean;
   lowBatteryThreshold: number;
   language: LangSetting;
+  middleClick: MiddleClick;
+  middleHoldMs: number;
 }
+
+export type MiddleClick = "off" | "hold" | "alt";
 
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),

@@ -12,6 +12,7 @@ A free, open-source companion app for the **Apple Magic Mouse 2** on **Windows 1
 - **Natural scrolling**: reverse vertical and/or horizontal direction, like macOS
 - **Smooth scrolling** with adjustable duration
 - **Magic Mouse only**: your other mice and touchpad keep their normal scrolling
+- **Middle click**: press and hold a left click (adjustable hold time), or Alt + click
 - **Driver status**: detects the mouse and whether Apple's scroll driver is attached, and installs a driver `.inf` you choose
 - **Low battery notification** (when Windows reports the level)
 - Runs quietly in the **system tray**, with optional start with Windows
@@ -38,12 +39,13 @@ Finger scrolling itself comes from Apple's driver, which turns touch on the mous
 
 - A low-level mouse hook (`WH_MOUSE_LL`) catches wheel events. Raw Input tells which device sent them, so only the Magic Mouse is affected.
 - Events are scaled, reversed or spread over several short steps, then sent again with `SendInput`.
+- Apple's driver only reports left and right clicks, so middle click is emulated: a left press from the Magic Mouse is held back until it's released, the pointer moves, or the hold time runs out.
 - Device and driver detection uses SetupAPI. Settings are stored in `%APPDATA%\dev.projectm.app\settings.json`.
 
 ## Known limitations
 
 - **Battery level**: with Apple's driver installed, Windows doesn't expose the Magic Mouse 2 battery level, so it usually shows as unavailable.
-- **Gestures**: swipe gestures, middle click and back/forward aren't supported yet.
+- **Gestures**: with Apple's driver installed, Windows doesn't report finger positions, so touch gestures (taps, swipes, back/forward) aren't possible.
 - **Models**: tested with Magic Mouse 2 (Lightning). The original Magic Mouse and the USB-C model aren't detected yet.
 - Some antivirus software (for example Kaspersky) adds its own mouse filter driver, which may interfere.
 
@@ -60,7 +62,7 @@ cd src-tauri; cargo test
 
 ## Türkçe
 
-Apple Magic Mouse 2 için Windows 10/11'de çalışan ücretsiz ve açık kaynak yardımcı uygulama. Kaydırma hızı, ters (doğal) kaydırma, yumuşak kaydırma, sürücü durumu ve düşük pil bildirimi sunar. Arayüz Türkçe ve İngilizce.
+Apple Magic Mouse 2 için Windows 10/11'de çalışan ücretsiz ve açık kaynak yardımcı uygulama. Kaydırma hızı, ters (doğal) kaydırma, yumuşak kaydırma, orta tık (basılı tutma ya da Alt + tık), sürücü durumu ve düşük pil bildirimi sunar. Arayüz Türkçe ve İngilizce.
 
 Parmakla kaydırma için Apple'ın Magic Mouse 2 sürücüsü gerekir: [tealtadpole/MagicMouse2DriversWin11x64](https://github.com/tealtadpole/MagicMouse2DriversWin11x64). Kurulum dosyasını [Releases](../../releases) sayfasından indirin. Uygulamada **Genel → Sürücüyü kur** ile `AppleWirelessMouse.inf` dosyasını seçin.
 

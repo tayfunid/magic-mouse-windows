@@ -4,7 +4,7 @@ export type Lang = "tr" | "en";
 export type LangSetting = "auto" | Lang;
 
 const tr = {
-  tabs: { general: "Genel", scroll: "Kaydırma", app: "Uygulama" },
+  tabs: { general: "Genel", scroll: "Fare", app: "Uygulama" },
   tabsLabel: "Ayarlar",
   close: "Kapat",
   pct: (n: number) => `%${n}`,
@@ -51,6 +51,7 @@ const tr = {
   },
 
   scroll: {
+    title: "Kaydırma",
     speed: "Hız",
     slow: "Yavaş",
     fast: "Hızlı",
@@ -74,6 +75,22 @@ const tr = {
     ],
   },
 
+  middle: {
+    title: "Orta tık",
+    method: "Orta tık yöntemi",
+    off: "Kapalı",
+    hold: "Basılı tut",
+    alt: "Alt + tık",
+    hintOff: "Apple sürücüsü yalnızca sol ve sağ tık gönderir; orta tık için bir yöntem seçin.",
+    hintHold: "Sol tıkı imleci oynatmadan basılı tutun. Hızlı tık ve sürükleme normal çalışır.",
+    hintAlt: "Alt tuşu basılıyken sol tık, orta tık olur.",
+    holdMs: "Basılı tutma süresi",
+    short: "Kısa",
+    long: "Uzun",
+    pad: "Orta tıkı burada deneyin",
+    padCount: (n: number) => `${n} orta tık algılandı`,
+  },
+
   app: {
     autostart: "Windows açılışında başlat",
     autostartHint: "Sistem tepsisinde, pencere açılmadan başlar.",
@@ -89,7 +106,7 @@ const tr = {
 export type Messages = typeof tr;
 
 const en: Messages = {
-  tabs: { general: "General", scroll: "Scrolling", app: "App" },
+  tabs: { general: "General", scroll: "Mouse", app: "App" },
   tabsLabel: "Settings",
   close: "Close",
   pct: (n) => `${n}%`,
@@ -136,6 +153,7 @@ const en: Messages = {
   },
 
   scroll: {
+    title: "Scrolling",
     speed: "Speed",
     slow: "Slow",
     fast: "Fast",
@@ -157,6 +175,22 @@ const en: Messages = {
       "Smooth scrolling spreads each movement over a few short steps.",
       "These lines are wider than the window so you can try horizontal scrolling; swipe left and right.",
     ],
+  },
+
+  middle: {
+    title: "Middle click",
+    method: "Middle click method",
+    off: "Off",
+    hold: "Press and hold",
+    alt: "Alt + click",
+    hintOff: "Apple's driver only sends left and right clicks. Choose a method for middle click.",
+    hintHold: "Hold a left click without moving the pointer. Quick clicks and drags work as usual.",
+    hintAlt: "A left click while holding Alt becomes a middle click.",
+    holdMs: "Hold time",
+    short: "Short",
+    long: "Long",
+    pad: "Try middle click here",
+    padCount: (n) => `${n} middle clicks detected`,
   },
 
   app: {
